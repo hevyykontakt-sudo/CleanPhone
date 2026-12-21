@@ -1,0 +1,68 @@
+name: Build Unsigned CleanPhone IPA
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-ipa:
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: |
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build unsigned CleanPhone.app (Release, iphoneos, arm64)
+        run: |
+          xcodebuild \
+            -project CleanPhone.xcodeproj \
+            -scheme CleanPhone \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            ARCHS=arm64 \
+            ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES \
+            build
+
+      - name: Package CleanPhone.ipa (Sideloadly compatible)
+        run: |
+          APP_PATH="build/Build/Products/Release-iphoneos/CleanPhone.app"
+          if [ ! -d "$APP_PATH" ]; then
+            echo "ERROR: CleanPhone.app not found at $APP_PATH"
+            exit 1
+          fi
+          rm -rf Payload CleanPhone.ipa
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          zip -qry CleanPhone.ipa Payload
+
+      - name: Verify CleanPhone.ipa structure
+        run: |
+          ls -lh CleanPhone.ipa
+          unzip -l CleanPhone.ipa | head -n 40
+          if ! unzip -l CleanPhone.ipa | grep -q "Payload/CleanPhone.app/Info.plist"; then
+            echo "ERROR: Info.plist missing inside IPA"
+            exit 1
+          fi
+
+      - name: Upload CleanPhone.ipa artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CleanPhone-IPA
+          path: CleanPhone.ipa
+          retention-days: 30
