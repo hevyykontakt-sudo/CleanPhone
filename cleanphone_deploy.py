@@ -76,6 +76,32 @@ def wait_for_latest_run(repo_slug, token):
         time.sleep(15)
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def gh_download_artifact(url, token):
+    opener = urllib.request.build_opener(_NoRedirect)
+    req = urllib.request.Request(
+        url,
+        headers={
+            "Accept": "application/vnd.github+json",
+            "Authorization": f"Bearer {token}",
+            "X-GitHub-Api-Version": "2022-11-28",
+            "User-Agent": "CleanPhone-Deploy-Script",
+        },
+    )
+    try:
+        with opener.open(req) as resp:
+            return resp.read()
+    except urllib.error.HTTPError as e:
+        if e.code in (301, 302, 303, 307, 308) and e.headers.get("Location"):
+            with urllib.request.urlopen(e.headers["Location"]) as resp:
+                return resp.read()
+        raise
+
+
 def download_ipa_artifact(repo_slug, token, run_id):
     DIST_DIR.mkdir(exist_ok=True)
     artifacts_url = f"https://api.github.com/repos/{repo_slug}/actions/runs/{run_id}/artifacts"
@@ -87,7 +113,7 @@ def download_ipa_artifact(repo_slug, token, run_id):
     dl_url = artifacts[0]["archive_download_url"]
     zip_path = DIST_DIR / "CleanPhone-IPA.zip"
     print("Pobieranie artefaktu CleanPhone-IPA...")
-    raw = gh_request(dl_url, token)
+    raw = gh_download_artifact(dl_url, token)
     zip_path.write_bytes(raw)
 
     with zipfile.ZipFile(zip_path, "r") as zf:

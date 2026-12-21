@@ -82,4 +82,23 @@ final class ContactsCleanerService: ObservableObject {
         lastError = result.2
         isScanning = false
     }
+
+    func deleteContacts(withIdentifiers ids: Set<String>) async -> Bool {
+        guard !ids.isEmpty else { return true }
+        let saveRequest = CNSaveRequest()
+        let toDelete = incompleteContacts.filter { ids.contains($0.identifier) }
+        for contact in toDelete {
+            if let mutable = contact.mutableCopy() as? CNMutableContact {
+                saveRequest.delete(mutable)
+            }
+        }
+        do {
+            try store.execute(saveRequest)
+            incompleteContacts.removeAll { ids.contains($0.identifier) }
+            return true
+        } catch {
+            lastError = "Nie udało się usunąć kontaktów: \(error.localizedDescription)"
+            return false
+        }
+    }
 }

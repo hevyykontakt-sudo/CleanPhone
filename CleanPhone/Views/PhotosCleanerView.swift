@@ -16,6 +16,16 @@ struct PhotosCleanerView: View {
         }
     }
 
+    private var allSelected: Bool {
+        !activeItems.isEmpty && selectedIDs.count == activeItems.count
+    }
+
+    private var selectedBytes: Int64 {
+        activeItems
+            .filter { selectedIDs.contains($0.id) }
+            .reduce(Int64(0)) { $0 + $1.fileSize }
+    }
+
     var body: some View {
         NavigationStack {
             VStack(spacing: 12) {
@@ -28,6 +38,33 @@ struct PhotosCleanerView: View {
                 .padding(.horizontal)
                 .onChange(of: selectedCategory) { _ in
                     selectedIDs.removeAll()
+                }
+
+                if !activeItems.isEmpty && (photoService.authorizationStatus == .authorized || photoService.authorizationStatus == .limited) {
+                    HStack {
+                        Button {
+                            if allSelected {
+                                selectedIDs.removeAll()
+                            } else {
+                                selectedIDs = Set(activeItems.map(\.id))
+                            }
+                        } label: {
+                            Label(
+                                allSelected ? "Odznacz wszystko" : "Zaznacz wszystko (\(activeItems.count))",
+                                systemImage: allSelected ? "checkmark.circle.fill" : "circle"
+                            )
+                            .font(.subheadline.weight(.medium))
+                        }
+
+                        Spacer()
+
+                        if !selectedIDs.isEmpty {
+                            Text(StorageSnapshot.formatBytes(selectedBytes))
+                                .font(.caption.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .padding(.horizontal)
                 }
 
                 if photoService.authorizationStatus != .authorized && photoService.authorizationStatus != .limited {
@@ -108,7 +145,7 @@ struct PhotosCleanerView: View {
                     } label: {
                         HStack {
                             if isDeleting { ProgressView().tint(.white) }
-                            Text("Usuń zaznaczone (\(selectedIDs.count))")
+                            Text("Usuń zaznaczone (\(selectedIDs.count)) • \(StorageSnapshot.formatBytes(selectedBytes))")
                                 .fontWeight(.semibold)
                         }
                         .frame(maxWidth: .infinity)
