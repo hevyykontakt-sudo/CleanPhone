@@ -19,19 +19,41 @@ targets:
     deploymentTarget: "16.0"
     sources:
       - path: CleanPhone
+    dependencies:
+      - target: CleanPhoneWidget
+        embed: true
     settings:
       base:
         INFOPLIST_FILE: CleanPhone/Info.plist
         PRODUCT_BUNDLE_IDENTIFIER: com.cleanphone.app
         PRODUCT_NAME: CleanPhone
-        MARKETING_VERSION: "1.2.0"
-        CURRENT_PROJECT_VERSION: "3"
+        MARKETING_VERSION: "1.3.0"
+        CURRENT_PROJECT_VERSION: "4"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         CODE_SIGN_STYLE: Automatic
         CODE_SIGNING_REQUIRED: NO
         CODE_SIGNING_ALLOWED: NO
         ENABLE_PREVIEWS: YES
+
+  CleanPhoneWidget:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: CleanPhoneWidget
+    settings:
+      base:
+        INFOPLIST_FILE: CleanPhoneWidget/Info.plist
+        PRODUCT_BUNDLE_IDENTIFIER: com.cleanphone.app.widget
+        PRODUCT_NAME: CleanPhoneWidget
+        MARKETING_VERSION: "1.3.0"
+        CURRENT_PROJECT_VERSION: "4"
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGNING_REQUIRED: NO
+        CODE_SIGNING_ALLOWED: NO
+        SKIP_INSTALL: YES
+
 schemes:
   CleanPhone:
     build:
