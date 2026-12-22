@@ -15,7 +15,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Select Xcode
         run: |
@@ -63,7 +63,7 @@ jobs:
           for bundle in Payload/CleanPhone.app Payload/CleanPhone.app/PlugIns/CleanPhoneWidget.appex; do
             plutil -lint "$bundle/Info.plist"
             exe=$(plutil -extract CFBundleExecutable raw "$bundle/Info.plist")
-            xcrun lipo -verify_arch arm64 "$bundle/$exe"
+            xcrun lipo "$bundle/$exe" -verify_arch arm64
             test "$(plutil -extract CFBundleSupportedPlatforms.0 raw "$bundle/Info.plist")" = iPhoneOS
             test ! -e "$bundle/embedded.mobileprovision"
             if codesign -dv "$bundle/$exe" 2>/dev/null; then exit 1; fi
