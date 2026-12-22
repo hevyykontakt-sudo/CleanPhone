@@ -5,6 +5,9 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build-ipa:
     runs-on: macos-15
@@ -29,6 +32,7 @@ jobs:
             -project CleanPhone.xcodeproj \
             -scheme CleanPhone \
             -configuration Release \
+            -destination 'generic/platform=iOS' \
             -sdk iphoneos \
             -derivedDataPath build \
             ARCHS=arm64 \
@@ -36,7 +40,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            AD_HOC_CODE_SIGNING_ALLOWED=YES \
+            AD_HOC_CODE_SIGNING_ALLOWED=NO \
             build
 
       - name: Package CleanPhone.ipa (Sideloadly compatible)
@@ -53,7 +57,17 @@ jobs:
 
       - name: Verify CleanPhone.ipa structure
         run: |
-          ls -lh CleanPhone.ipa
+          set -euo pipefail
+          unzip -tq CleanPhone.ipa
+          for bundle in Payload/CleanPhone.app Payload/CleanPhone.app/PlugIns/CleanPhoneWidget.appex; do
+            plutil -lint "$bundle/Info.plist"
+            exe=$(plutil -extract CFBundleExecutable raw "$bundle/Info.plist")
+            xcrun lipo -verify_arch arm64 "$bundle/$exe"
+            test "$(plutil -extract CFBundleSupportedPlatforms.0 raw "$bundle/Info.plist")" = iPhoneOS
+            test ! -e "$bundle/embedded.mobileprovision"
+            if codesign -dv "$bundle/$exe" 2>/dev/null; then exit 1; fi
+          done
+          shasum -a 256 CleanPhone.ipa
           unzip -l CleanPhone.ipa | head -n 40
           if ! unzip -l CleanPhone.ipa | grep -q "Payload/CleanPhone.app/Info.plist"; then
             echo "ERROR: Info.plist missing inside IPA"
@@ -65,4 +79,5 @@ jobs:
         with:
           name: CleanPhone-IPA
           path: CleanPhone.ipa
+          if-no-files-found: error
           retention-days: 30

@@ -36,6 +36,9 @@ struct PhotosCleanerView: View {
                 }
                 .pickerStyle(.segmented)
                 .padding(.horizontal)
+                .onChange(of: activeItems.map(\.id)) { ids in
+                    selectedIDs.formIntersection(ids)
+                }
                 .onChange(of: selectedCategory) { _ in
                     selectedIDs.removeAll()
                 }
@@ -201,7 +204,7 @@ private struct AssetThumbnailView: View {
                 options: options
             ) { result, _ in
                 if let result {
-                    self.image = result
+                    DispatchQueue.main.async { self.image = result }
                 }
             }
         }

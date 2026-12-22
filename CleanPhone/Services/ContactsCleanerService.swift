@@ -11,12 +11,20 @@ final class ContactsCleanerService: ObservableObject {
 
     private let store = CNContactStore()
 
+    var hasAccess: Bool {
+        if #available(iOS 18.0, *), authorizationStatus == .limited { return true }
+        return authorizationStatus == .authorized
+    }
+
     func requestAccessAndScan() async {
         do {
             let granted = try await store.requestAccess(for: .contacts)
             authorizationStatus = CNContactStore.authorizationStatus(for: .contacts)
-            if granted {
+            if granted || hasAccess {
                 await scanContacts()
+            } else {
+                duplicateGroups = []
+                incompleteContacts = []
             }
         } catch {
             lastError = "Brak dostępu do kontaktów: \(error.localizedDescription)"
@@ -24,6 +32,7 @@ final class ContactsCleanerService: ObservableObject {
     }
 
     func scanContacts() async {
+        guard !isScanning else { return }
         isScanning = true
         lastError = nil
 
@@ -94,7 +103,7 @@ final class ContactsCleanerService: ObservableObject {
         }
         do {
             try store.execute(saveRequest)
-            incompleteContacts.removeAll { ids.contains($0.identifier) }
+            await scanContacts()
             return true
         } catch {
             lastError = "Nie udało się usunąć kontaktów: \(error.localizedDescription)"

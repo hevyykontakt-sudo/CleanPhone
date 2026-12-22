@@ -20,11 +20,17 @@ final class PhotoCleanerService: ObservableObject {
     func requestAccessAndScan() async {
         let status = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
         authorizationStatus = status
-        guard status == .authorized || status == .limited else { return }
+        guard status == .authorized || status == .limited else {
+            screenshots = []
+            largeVideos = []
+            recentPhotos = []
+            return
+        }
         await scanLibrary()
     }
 
     func scanLibrary() async {
+        guard !isScanning else { return }
         isScanning = true
         lastError = nil
 

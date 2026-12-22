@@ -6,6 +6,8 @@ struct ContactsCleanerView: View {
     @State private var selectedIncompleteIDs: Set<String> = []
     @State private var isDeleting: Bool = false
 
+    @State private var confirmDeletion = false
+
     private var allIncompleteSelected: Bool {
         !contactsService.incompleteContacts.isEmpty &&
         selectedIncompleteIDs.count == contactsService.incompleteContacts.count
@@ -14,7 +16,7 @@ struct ContactsCleanerView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                if contactsService.authorizationStatus != .authorized {
+                if !contactsService.hasAccess {
                     VStack(spacing: 12) {
                         Image(systemName: "person.crop.circle.badge.questionmark")
                             .font(.largeTitle)
@@ -94,14 +96,7 @@ struct ContactsCleanerView: View {
 
                     if !selectedIncompleteIDs.isEmpty {
                         Button(role: .destructive) {
-                            Task {
-                                isDeleting = true
-                                let ok = await contactsService.deleteContacts(withIdentifiers: selectedIncompleteIDs)
-                                if ok {
-                                    selectedIncompleteIDs.removeAll()
-                                }
-                                isDeleting = false
-                            }
+                            confirmDeletion = true
                         } label: {
                             HStack {
                                 if isDeleting { ProgressView().tint(.white) }
@@ -120,6 +115,22 @@ struct ContactsCleanerView: View {
                 }
             }
             .navigationTitle("Kontakty")
+            .onChange(of: contactsService.incompleteContacts.map(\.identifier)) { ids in
+                selectedIncompleteIDs.formIntersection(ids)
+            }
+            .confirmationDialog("Usunąć wybrane kontakty (\(selectedIncompleteIDs.count))?", isPresented: $confirmDeletion, titleVisibility: .visible) {
+                Button("Usuń kontakty", role: .destructive) {
+                    let ids = selectedIncompleteIDs
+                    isDeleting = true
+                    Task {
+                        if await contactsService.deleteContacts(withIdentifiers: ids) {
+                            selectedIncompleteIDs.removeAll()
+                        }
+                        isDeleting = false
+                    }
+                }
+                Button("Anuluj", role: .cancel) {}
+            }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
